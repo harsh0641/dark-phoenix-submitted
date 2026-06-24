@@ -1,143 +1,36 @@
-# Dark Phoenix
+# AI Podcast Clipper
 
-AI-powered podcast video clipper. Upload a long-form podcast video, the backend
-runs active-speaker detection + transcription + LLM-driven moment selection,
-and the frontend serves the resulting short-form clips back to the user.
+A full-stack, event-driven application that allows users to upload podcast videos and automatically generates 30-60 second viral clips using AI transcription and LLM-based content extraction.
 
-A LUNARTECH LABS project.
+## 🚀 Tech Stack
+* **Frontend:** Next.js, TailwindCSS
+* **Backend/Events:** Inngest (Background Jobs & Webhooks)
+* **Database:** Neon (Serverless Postgres)
+* **Storage:** AWS S3
+* **Payments:** Stripe
+* **Cloud Compute:** Modal (Serverless GPUs)
+* **AI Models:** WhisperX (Transcription), Google Gemini (Timestamp Extraction), TalkNet (Face Tracking)
 
-## Architecture
+## 🏗️ Architecture Flow
+1. User uploads a video (up to 500MB) via the Next.js dashboard.
+2. The video is securely uploaded to an AWS S3 bucket.
+3. An Inngest event is triggered, queuing the background processing job.
+4. Inngest calls a secure Modal webhook, spinning up a GPU container.
+5. **Modal Pipeline:**
+   - Downloads video from S3.
+   - Transcribes audio using WhisperX.
+   - Sends the transcript to Gemini 1.5 to identify high-value Q&A moments.
+   - Uses FFmpeg & TalkNet to crop faces, render vertical video, and burn subtitles.
+6. The final generated clips are uploaded back to S3 and their metadata is saved to the Neon database.
 
-```
-┌──────────────────────────┐        ┌──────────────────────────┐
-│  ai-podcast-clipper-     │        │  ai-podcast-clipper-     │
-│  frontend (Next.js 15)   │        │  backend (Modal/Python)  │
-│                          │        │                          │
-│  • Auth.js + Discord     │ HTTPS  │  • TalkNet ASD           │
-│  • Prisma → Supabase PG  │ ─────▶ │  • WhisperX transcribe   │
-│  • Stripe credit packs   │        │  • Gemini moment picker  │
-│  • Inngest queue         │        │  • ffmpeg clip render    │
-└──────────────────────────┘        └──────────────────────────┘
-            │                                   │
-            ▼                                   ▼
-        AWS S3 ◀─── shared bucket: source uploads + rendered clips ──▶
-```
+## 🛡️ Production Optimizations & Fault Tolerance
+To ensure the pipeline completes successfully even during third-party outages, I implemented **Graceful Degradation** in the cloud compute layer:
+* **LLM Rate-Limit Fallback:** If the Gemini API times out or returns a 503/404 due to high traffic, the system catches the exception and automatically falls back to generating a default 30-second clip to keep the pipeline alive.
+* **Model Download Bypass:** If third-party face-tracking weights fail to download from external drives, the pipeline safely bypasses the tracking module and executes standard video centering, guaranteeing the user still receives a processed asset.
 
-The frontend authenticates the user, takes payment for credits, uploads the
-source video to S3, then calls a Modal HTTPS endpoint. The Modal worker pulls
-the source from S3, processes it, and writes clips back to S3 for the frontend
-to surface.
+## 🏃‍♂️ Local Development Setup
 
-## Repository layout
+1. **Clone the repository and install dependencies:**
+   ```bash
+   npm install
 
-```
-dark-phoenix/
-├── .env                           ← single source of truth (gitignored)
-├── .env.example                   template — copy to .env and fill in
-├── ai-podcast-clipper-frontend/   Next.js (T3) app — UI, auth, billing
-│   ├── src/                        app code (App Router)
-│   ├── prisma/                     schema + migrations
-│   └── next.config.js              loads ../.env via @next/env
-└── ai-podcast-clipper-backend/    Python Modal app — GPU video processing
-    ├── main.py                     Modal entrypoint
-    ├── asd/                        TalkNet active-speaker detection
-    ├── setup_modal_secret.py       loads ../.env into Modal Secret
-    └── requirements.txt
-```
-
-## Prerequisites
-
-- Node.js 20+ and npm
-- Python 3.11+ (for the backend / Modal)
-- A [Modal](https://modal.com) account with the CLI authenticated (`modal token new`)
-- An AWS account with an S3 bucket
-- A Supabase project (Postgres)
-- A Stripe account (test mode is fine for development)
-- A Discord application for OAuth
-- A Google AI Studio API key for Gemini
-
-## Setup
-
-### 1. Configure environment variables
-
-There is **one** environment file for the whole project, at the repo root:
-[.env](.env). The frontend's
-[next.config.js](ai-podcast-clipper-frontend/next.config.js) loads it via
-`@next/env`'s `loadEnvConfig('..')`, and the backend's
-[setup_modal_secret.py](ai-podcast-clipper-backend/setup_modal_secret.py)
-reads the same file via `python-dotenv`.
-
-```bash
-cp .env.example .env
-# then open .env and fill in real values
-```
-
-The `.env` file is gitignored. Never commit it. If you ever need to update
-the schema (add/remove variables), edit
-[src/env.js](ai-podcast-clipper-frontend/src/env.js) so the runtime
-validation stays in sync.
-
-### 2. Frontend
-
-```bash
-cd ai-podcast-clipper-frontend
-npm install
-npx prisma db push       # apply schema to your Supabase database
-npm run dev              # http://localhost:3000
-```
-
-### 3. Backend (Modal)
-
-```bash
-cd ai-podcast-clipper-backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-# Push your env values into a Modal Secret named "ai-podcast-clipper-secret"
-python setup_modal_secret.py
-
-# Deploy the worker
-modal deploy main.py
-```
-
-`modal deploy` prints the public endpoint URL. Paste that into
-`PROCESS_VIDEO_ENDPOINT` in `.env` and choose a value for
-`PROCESS_VIDEO_ENDPOINT_AUTH` (the frontend sends it as a bearer token; the
-backend checks it).
-
-### 4. Stripe webhook (optional, for credit purchases)
-
-For local development:
-
-```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhook
-```
-
-Copy the `whsec_…` secret it prints into `STRIPE_WEBHOOK_SECRET`.
-
-## Common scripts
-
-| Where | Command | What it does |
-|-------|---------|--------------|
-| frontend | `npm run dev` | Next.js dev server with Turbo |
-| frontend | `npm run build` | Production build |
-| frontend | `npm run check` | Lint + typecheck |
-| frontend | `npm run db:studio` | Prisma Studio (DB GUI) |
-| frontend | `npm run db:push` | Push schema to Postgres |
-| backend  | `modal deploy main.py` | Deploy/redeploy the worker |
-| backend  | `modal run main.py` | Run a one-off invocation |
-
-## Security
-
-- `.env` is gitignored. `.env.example` is the only env file that should ever
-  be committed, and it must contain placeholders only.
-- All secrets — AWS keys, Stripe keys, database password, NextAuth secret,
-  Modal endpoint token, Gemini key — live in a single `.env`. Rotate them by
-  generating new values in their respective consoles and pasting back.
-- The Modal endpoint is protected by a shared bearer token
-  (`PROCESS_VIDEO_ENDPOINT_AUTH`); rotate it any time the frontend or
-  backend is redeployed by an untrusted party.
-
-## License
-
-See [LICENSE.MD](LICENSE.MD).

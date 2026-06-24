@@ -11,8 +11,8 @@ export const processVideo = inngest.createFunction(
       limit: 1,
       key: "event.data.userId",
     },
+    triggers: [{ event: "process-video-events" }],
   },
-  { event: "process-video-events" },
   async ({ event, step }) => {
     const { uploadedFileId } = event.data as {
       uploadedFileId: string;
@@ -142,8 +142,9 @@ export const processVideo = inngest.createFunction(
 );
 
 async function listS3ObjectsByPrefix(prefix: string) {
+  // 🛠️ HARDCODED REGION TO US-EAST-1 TO BYPASS THE NEXT.JS BUILD CACHE TRAP
   const s3Client = new S3Client({
-    region: env.AWS_REGION,
+    region: "us-east-1", 
     credentials: {
       accessKeyId: env.AWS_ACCESS_KEY_ID,
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY,

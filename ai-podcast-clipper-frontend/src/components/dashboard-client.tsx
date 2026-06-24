@@ -14,6 +14,7 @@ import {
 } from "./ui/card";
 import { Loader2, UploadCloud } from "lucide-react";
 import { useState } from "react";
+
 import { generateUploadUrl } from "~/actions/s3";
 import { toast } from "sonner";
 import { processVideo } from "~/actions/generation";
@@ -58,49 +59,55 @@ export function DashboardClient({
     setFiles(acceptedFiles);
   };
 
-  const handleUpload = async () => {
+const handleUpload = async () => {
     if (files.length === 0) return;
-
     const file = files[0]!;
     setUploading(true);
 
     try {
+      // 1. LOGICAL FIX: Fallback to video/mp4 if the browser sends an empty type string
+      const safeType = file.type || "video/mp4";
+
       const { success, signedUrl, uploadedFileId } = await generateUploadUrl({
         filename: file.name,
-        contentType: file.type,
+        contentType: safeType,
       });
 
       if (!success) throw new Error("Failed to get upload URL");
 
+      // 2. Stream the file directly to AWS S3 securely
       const uploadResponse = await fetch(signedUrl, {
         method: "PUT",
         body: file,
         headers: {
-          "Content-Type": file.type,
+          "Content-Type": safeType, // Must match the backend signature perfectly
         },
       });
 
       if (!uploadResponse.ok)
-        throw new Error(`Upload filed with status: ${uploadResponse.status}`);
+        throw new Error(`Upload failed with status: ${uploadResponse.status}`);
 
-      await processVideo(uploadedFileId);
+      // 3. PERMANENT UI FIX: Remove "await" so the long-running AI script 
+      // executes completely in the background without locking up your browser screen!
+      processVideo(uploadedFileId);
 
       setFiles([]);
-
       toast.success("Video uploaded successfully", {
         description:
-          "Your video has been scheduled for processing. Check the status below.",
+          "Your video is processing in the cloud. Refresh the dashboard in a few minutes to view clips.",
         duration: 5000,
       });
     } catch (error) {
+      console.error("🚨 Detailed System Exception:", error);
       toast.error("Upload failed", {
         description:
           "There was a problem uploading your video. Please try again.",
       });
     } finally {
+      // This step ensures the button instantly switches back from "Uploading..."
       setUploading(false);
     }
-  };
+  };  
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col space-y-6 px-4 py-8">

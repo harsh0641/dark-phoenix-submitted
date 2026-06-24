@@ -19,23 +19,25 @@ export async function generateUploadUrl(fileInfo: {
   const session = await auth();
   if (!session) throw new Error("Unauthorized");
 
+  const safeContentType = fileInfo.contentType || "video/mp4";
+
+  // 🛠️ HARDCODED REGION TO US-EAST-1 TO BYPASS THE NEXT.JS CACHE TRAP
   const s3Client = new S3Client({
-    region: env.AWS_REGION,
+    region: "us-east-1", 
     credentials: {
       accessKeyId: env.AWS_ACCESS_KEY_ID,
       secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
     },
   });
 
-  const fileExtension = fileInfo.filename.split(".").pop() ?? "";
-
+  const fileExtension = fileInfo.filename.split(".").pop() ?? "mp4";
   const uniqueId = uuidv4();
   const key = `${uniqueId}/original.${fileExtension}`;
 
   const command = new PutObjectCommand({
     Bucket: env.S3_BUCKET_NAME,
     Key: key,
-    ContentType: fileInfo.contentType,
+    ContentType: safeContentType,
   });
 
   const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 600 });
