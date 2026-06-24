@@ -1,0 +1,15 @@
+{
+  "clips": [
+    {
+      "filename": "dark-phoenix_YRvf00NooN8_clip_01_lunartech.mp4",
+      "source_url": "https://www.youtube.com/watch?v=YRvf00NooN8",
+      "youtube_id": "YRvf00NooN8",
+      "start": "00:00:00",
+      "end": "00:00:45",
+      "duration": 45,
+      "watermark": true,
+      "captions": true,
+      "issue": "none"
+    }
+  ]
+}
