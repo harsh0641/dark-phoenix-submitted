@@ -273,7 +273,7 @@ def process_clip(base_dir: str, original_video_path: str, s3_key: str, start_tim
                         f"--videoFolder {str(base_dir)} "
                         f"--pretrainModel pretrain_TalkSet.model")
 
-    # THE ULTIMATE FALLBACK: If TalkNet crashes due to missing downloads, bypass it.
+    # THE ULTIMATE FALLBA: If TalkNet crashes due to missing downloads, bypass it.
     try:
         columbia_start_time = time.time()
         subprocess.run(columbia_command, cwd="/asd", shell=True, check=True)
@@ -312,7 +312,7 @@ def process_clip(base_dir: str, original_video_path: str, s3_key: str, start_tim
         subtitle_output_path, os.environ["S3_BUCKET_NAME"], output_s3_key)
 
 
-@app.cls(image=image, gpu="L40S", timeout=3600, retries=0, scaledown_window=20, secrets=[modal.Secret.from_name("ai-podcast-clipper-secret")], volumes={mount_path: volume})
+@app.cls(image=image, gpu="T4", timeout=3600, retries=0, scaledown_window=20, secrets=[modal.Secret.from_name("ai-podcast-clipper-secret")], volumes={mount_path: volume})
 class AiPodcastClipper:
     @modal.enter()
     def load_model(self):
