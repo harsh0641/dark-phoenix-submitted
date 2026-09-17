@@ -89,7 +89,7 @@ export function DashboardClient({
 
       // 3. PERMANENT UI FIX: Remove "await" so the long-running AI script
       // executes completely in the background without locking up your browser screen!
-      processVideo(uploadedFileId);
+      void processVideo(uploadedFileId);
 
       setFiles([]);
       toast.success("Video uploaded successfully", {
@@ -183,7 +183,7 @@ export function DashboardClient({
                 </div>
                 <Button
                   disabled={files.length === 0 || uploading}
-                  onClick={() => void handleUpload()}
+                  onClick={handleUpload}
                 >
                   {uploading ? (
                     <>
