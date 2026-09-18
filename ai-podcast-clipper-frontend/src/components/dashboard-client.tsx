@@ -59,7 +59,7 @@ export function DashboardClient({
     setFiles(acceptedFiles);
   };
 
-const handleUpload = async () => {
+  const handleUpload = async () => {
     if (files.length === 0) return;
     const file = files[0]!;
     setUploading(true);
@@ -87,9 +87,9 @@ const handleUpload = async () => {
       if (!uploadResponse.ok)
         throw new Error(`Upload failed with status: ${uploadResponse.status}`);
 
-      // 3. PERMANENT UI FIX: Remove "await" so the long-running AI script 
+      // 3. PERMANENT UI FIX: Remove "await" so the long-running AI script
       // executes completely in the background without locking up your browser screen!
-      processVideo(uploadedFileId);
+      void processVideo(uploadedFileId);
 
       setFiles([]);
       toast.success("Video uploaded successfully", {
@@ -107,7 +107,7 @@ const handleUpload = async () => {
       // This step ensures the button instantly switches back from "Uploading..."
       setUploading(false);
     }
-  };  
+  };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col space-y-6 px-4 py-8">
