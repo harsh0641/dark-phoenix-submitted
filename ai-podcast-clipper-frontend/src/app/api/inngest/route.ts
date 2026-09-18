@@ -7,5 +7,4 @@ export const dynamic = "force-dynamic";
 export const { GET, POST, PUT } = serve({
   client: inngest,
   functions: [processVideo],
-  signingKey: process.env.INNGEST_SIGNING_KEY,
 });
